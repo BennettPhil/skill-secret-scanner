@@ -1,0 +1,125 @@
+{
+  "skill_name": "secret-scanner",
+  "test_groups": [
+    {
+      "group": "happy_path",
+      "cases": [
+        {
+          "name": "detects AWS access key",
+          "setup": "mkdir -p /tmp/ss-test-hp1 && echo 'AKIAIOSFODNN7EXAMPLE' > /tmp/ss-test-hp1/config.txt",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-hp1",
+          "teardown": "rm -rf /tmp/ss-test-hp1",
+          "assertions": {
+            "exit_code": 1,
+            "stdout_contains": [
+              "AWS",
+              "config.txt"
+            ]
+          }
+        },
+        {
+          "name": "detects generic API key assignment",
+          "setup": "mkdir -p /tmp/ss-test-hp2 && echo 'api_key = \"sk-12345abcdef67890\"' > /tmp/ss-test-hp2/app.py",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-hp2",
+          "teardown": "rm -rf /tmp/ss-test-hp2",
+          "assertions": {
+            "exit_code": 1,
+            "stdout_contains": [
+              "app.py"
+            ]
+          }
+        },
+        {
+          "name": "detects private key header",
+          "setup": "mkdir -p /tmp/ss-test-hp3 && echo \"-----BEGIN RSA PRIVATE KEY-----\" > /tmp/ss-test-hp3/key.pem",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-hp3",
+          "teardown": "rm -rf /tmp/ss-test-hp3",
+          "assertions": {
+            "exit_code": 1,
+            "stdout_contains": [
+              "private key",
+              "key.pem"
+            ]
+          }
+        },
+        {
+          "name": "detects password in config",
+          "setup": "mkdir -p /tmp/ss-test-hp4 && echo 'password = \"super_secret_123\"' > /tmp/ss-test-hp4/config.yml",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-hp4",
+          "teardown": "rm -rf /tmp/ss-test-hp4",
+          "assertions": {
+            "exit_code": 1,
+            "stdout_contains": [
+              "password",
+              "config.yml"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "group": "edge_cases",
+      "cases": [
+        {
+          "name": "clean directory has no findings",
+          "setup": "mkdir -p /tmp/ss-test-ec1 && echo 'hello world' > /tmp/ss-test-ec1/readme.txt",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-ec1",
+          "teardown": "rm -rf /tmp/ss-test-ec1",
+          "assertions": {
+            "exit_code": 0,
+            "stdout_contains": [
+              "No secrets found"
+            ]
+          }
+        },
+        {
+          "name": "nonexistent directory fails",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-nonexistent-dir-xyz",
+          "assertions": {
+            "exit_code": 2,
+            "stderr_contains": [
+              "not found"
+            ]
+          }
+        },
+        {
+          "name": "exclude pattern works",
+          "setup": "mkdir -p /tmp/ss-test-ec3/vendor && echo 'AKIAIOSFODNN7EXAMPLE' > /tmp/ss-test-ec3/vendor/dep.go",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-ec3 --exclude=vendor",
+          "teardown": "rm -rf /tmp/ss-test-ec3",
+          "assertions": {
+            "exit_code": 0,
+            "stdout_contains": [
+              "No secrets found"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "group": "property_checks",
+      "cases": [
+        {
+          "name": "JSON output is valid",
+          "setup": "mkdir -p /tmp/ss-test-pc1 && echo 'AKIAIOSFODNN7EXAMPLE' > /tmp/ss-test-pc1/f.txt",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-pc1 --format=json",
+          "teardown": "rm -rf /tmp/ss-test-pc1",
+          "assertions": {
+            "exit_code": 1,
+            "output_is_valid_json": true
+          }
+        },
+        {
+          "name": "idempotent on repeated runs",
+          "setup": "mkdir -p /tmp/ss-test-pc2 && echo 'password=\"abc\"' > /tmp/ss-test-pc2/f.txt",
+          "command": "$SCRIPT_DIR/run.sh /tmp/ss-test-pc2",
+          "teardown": "rm -rf /tmp/ss-test-pc2",
+          "repeat": 3,
+          "assertions": {
+            "all_outputs_identical": true
+          }
+        }
+      ]
+    }
+  ]
+}
